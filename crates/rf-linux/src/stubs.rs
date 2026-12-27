@@ -1897,6 +1897,7 @@ pub mod cursor_blur {
         pub hide_speed: u8,
         pub blur: bool,
         pub shake: bool,
+        pub shake_ease: u8,
     }
 
     impl Default for Params {
@@ -1909,6 +1910,7 @@ pub mod cursor_blur {
                 hide_speed: 30,
                 blur: true,
                 shake: false,
+                shake_ease: 50,
             }
         }
     }
