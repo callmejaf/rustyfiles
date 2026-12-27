@@ -123,6 +123,8 @@ pub struct Prefs {
     pub start_main_only: bool,
     /// The dock hides at the bottom edge until the pointer reaches it.
     pub autohide: bool,
+    /// ... and its band stays reserved meanwhile (`Settings::dock_autohide_keep_room`).
+    pub keep_room: bool,
     /// The islands on a solid fill, without glass.
     pub opaque: bool,
     /// The One bar's task buttons with window titles (`thin::titles_wanted`): the middle islands lay their items out again.
@@ -177,6 +179,7 @@ impl Prefs {
             search: s.dock_search,
             start_main_only: s.dock_start_main_only,
             autohide: s.dock_autohide,
+            keep_room: s.dock_autohide_keep_room,
             opaque: s.dock_opaque || s.dock_performance,
             window_titles: super::thin::titles_wanted(s),
             opacity: s.dock_opacity.map(|v| v.min(100)),
@@ -199,9 +202,10 @@ impl Prefs {
         self.opaque || self.theme_solid
     }
 
-    /// Whether the dock keeps windows from going under it: never while it hides itself (it comes up over them).
+    /// Whether the dock keeps windows from going under it: while it hides itself only when its room is to be kept (else it comes up
+    /// over them).
     pub fn reserves(&self) -> bool {
-        self.reserve && !self.autohide
+        self.reserve && (!self.autohide || self.keep_room)
     }
 }
 
@@ -236,7 +240,7 @@ pub struct Changes {
 
 pub fn changes(old: &Prefs, new: &Prefs) -> Changes {
     Changes {
-        reserve: old.reserve != new.reserve || old.position != new.position || old.edge_gap != new.edge_gap,
+        reserve: old.reserve != new.reserve || old.keep_room != new.keep_room || old.position != new.position || old.edge_gap != new.edge_gap,
         city: old.city != new.city || old.location != new.location,
         size: old.size != new.size || old.position != new.position,
         monitors: old.all_monitors != new.all_monitors,
@@ -3439,7 +3443,7 @@ mod tests {
     }
 
     fn prefs(reserve: bool, city: &str) -> Prefs {
-        Prefs { reserve, maximized_backdrop: Default::default(), backdrop_always: false, hide_maximized: false, position: rf_win::dock::layout::DockEdge::Bottom, city: city.into(), location: false, size: Default::default(), all_monitors: true, apps_where: crate::settings::DockAppsWhere::All, pins_left: false, apps_left: false, left_centre: None, side_tall: false, side_same: true, side_size: 100, status: Default::default(), search: Default::default(), start_main_only: false, autohide: false, opaque: false, window_titles: false, opacity: None, app_theme: false, theme_solid: false, popup_no_glass: false, radius: 24, edge_gap: 4, magnify: crate::settings::DockMagnify::Full, text_color: None, pins_main_only: false }
+        Prefs { reserve, maximized_backdrop: Default::default(), backdrop_always: false, hide_maximized: false, position: rf_win::dock::layout::DockEdge::Bottom, city: city.into(), location: false, size: Default::default(), all_monitors: true, apps_where: crate::settings::DockAppsWhere::All, pins_left: false, apps_left: false, left_centre: None, side_tall: false, side_same: true, side_size: 100, status: Default::default(), search: Default::default(), start_main_only: false, autohide: false, keep_room: false, opaque: false, window_titles: false, opacity: None, app_theme: false, theme_solid: false, popup_no_glass: false, radius: 24, edge_gap: 4, magnify: crate::settings::DockMagnify::Full, text_color: None, pins_main_only: false }
     }
 
     fn monitor(rect: Rect, work: Rect) -> rf_win::dock::MonitorInfo {
@@ -3559,6 +3563,13 @@ mod tests {
         assert!(p.reserves());
         p.autohide = true;
         assert!(!p.reserves());
+        // unless its room is kept: the band stays, and turning the switch tells the bands again
+        let hidden = p.clone();
+        p.keep_room = true;
+        assert!(p.reserves());
+        assert!(changes(&hidden, &p).reserve);
+        p.reserve = false;
+        assert!(!p.reserves(), "windows may go under the dock: there is no room to keep");
     }
 
     #[test]

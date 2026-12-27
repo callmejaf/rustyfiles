@@ -50,6 +50,7 @@ pub mod typeahead;
 pub mod wall;
 
 mod actions;
+mod icon_hide;
 mod input;
 mod menus;
 pub mod open;
